@@ -12,9 +12,10 @@ export class FlexibleParametersExtractor {
     constructor(extractorRoutersMap: {
         [paramIndex: number]: FlexibleRouter<FlexibleExtractor>
     }) {
-        var keys = Object.keys(extractorRoutersMap).sort();
-
-        for(let i = 0; i <= parseInt(keys[keys.length -1]); i++) {
+        // Indexes compared as numbers: as strings, "9" sorts after "10" and every parameter
+        // from the 11th on would never be extracted.
+        const last = Math.max(-1, ...Object.keys(extractorRoutersMap).map((key) => parseInt(key, 10)));
+        for(let i = 0; i <= last; i++) {
             this.extractorRouters.push(extractorRoutersMap[i] || (extractorRoutersMap[i] = new SingleValueRouter(new UndefinedValue())))
         }
     }

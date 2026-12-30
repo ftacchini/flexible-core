@@ -24,12 +24,13 @@ describe("FlexibleParametersExtractor", () => {
     }
 
     it("fills gaps with undefined up to the highest index", async () => {
-        const map = { 0: new SingleValueRouter(valueAt(0)), 11: new SingleValueRouter(valueAt(11)) };
+        // {2, 10}: as strings "2" sorts after "10", so the old code stopped at index 2.
+        const map = { 2: new SingleValueRouter(valueAt(2)), 10: new SingleValueRouter(valueAt(10)) };
         const values = await new FlexibleParametersExtractor(map).extractParams(event, response, {}, {});
-        expect(values.length).toBe(12);
-        expect(values[0]).toBe("value-0");
-        expect(values[11]).toBe("value-11");
-        expect(values.slice(1, 11)).toEqual(Array(10).fill(undefined));
+        expect(values.length).toBe(11);
+        expect(values[2]).toBe("value-2");
+        expect(values[10]).toBe("value-10");
+        expect(values.filter((v) => v === undefined).length).toBe(9);
     });
 
     it("extracts nothing when there are no parameters", async () => {

@@ -13,6 +13,9 @@ describe("FlexiblePipeline Timeout Property-Based Tests", () => {
     let mockLogger: FlexibleLogger;
 
     beforeEach(() => {
+        // The pipeline measures elapsed time with Date.now() between middleware calls.
+        jasmine.clock().install();
+        jasmine.clock().mockDate();
         mockLogger = {
             emergency: jasmine.createSpy('emergency'),
             alert: jasmine.createSpy('alert'),
@@ -25,6 +28,10 @@ describe("FlexiblePipeline Timeout Property-Based Tests", () => {
         };
     });
 
+    afterEach(() => {
+        jasmine.clock().uninstall();
+    });
+
     /**
      * Feature: timeout-cancellation-support, Property 2: Timeout enforcement
      * Validates: Requirements 1.2
@@ -34,7 +41,7 @@ describe("FlexiblePipeline Timeout Property-Based Tests", () => {
             fc.asyncProperty(
                 fc.integer({ min: 10, max: 100 }), // timeout in ms
                 fc.integer({ min: 1, max: 5 }), // number of middleware
-                fc.integer({ min: 20, max: 200 }), // delay per middleware (exceeds timeout)
+                fc.integer({ min: 20, max: 200 }), // delay per middleware
                 async (timeout, middlewareCount, delayPerMiddleware) => {
                     // Create middleware that delays execution
                     const executedMiddleware: number[] = [];
@@ -45,7 +52,7 @@ describe("FlexiblePipeline Timeout Property-Based Tests", () => {
                         const mockMiddleware = {
                             processEvent: async () => {
                                 executedMiddleware.push(index);
-                                await new Promise(resolve => setTimeout(resolve, delayPerMiddleware));
+                                jasmine.clock().tick(delayPerMiddleware);
                                 return { data: `middleware-${index}` };
                             }
                         } as unknown as FlexibleMiddleware;
@@ -194,7 +201,7 @@ describe("FlexiblePipeline Timeout Property-Based Tests", () => {
                     for (let i = 0; i < middlewareCount; i++) {
                         const mockMiddleware = {
                             processEvent: async () => {
-                                await new Promise(resolve => setTimeout(resolve, delayPerMiddleware));
+                                jasmine.clock().tick(delayPerMiddleware);
                                 return { data: `middleware-${i}` };
                             }
                         } as unknown as FlexibleMiddleware;
@@ -229,8 +236,8 @@ describe("FlexiblePipeline Timeout Property-Based Tests", () => {
                     if (completionLogCall) {
                         const logData = completionLogCall.args[1];
 
-                        // Verify log data contains elapsed time
-                        const hasElapsed = typeof logData.elapsed === 'number' && logData.elapsed >= 0;
+                        // Each middleware advances the clock by exactly one delay.
+                        const hasElapsed = logData.elapsed === middlewareCount * delayPerMiddleware;
 
                         // Verify requestId is included if provided
                         const requestIdCorrect = requestId ? logData.requestId === requestId : !logData.requestId;
@@ -265,7 +272,7 @@ describe("FlexiblePipeline Timeout Property-Based Tests", () => {
                         const mockMiddleware = {
                             processEvent: async () => {
                                 executedMiddleware.push(index);
-                                await new Promise(resolve => setTimeout(resolve, delayPerMiddleware));
+                                jasmine.clock().tick(delayPerMiddleware);
                                 return { data: `middleware-${index}` };
                             }
                         } as unknown as FlexibleMiddleware;

@@ -1,3 +1,4 @@
+import "reflect-metadata";
 import "jasmine";
 import { MemoryRateLimitStore } from "../../../../../src";
 
@@ -5,11 +6,14 @@ describe("MemoryRateLimitStore", () => {
     let store: MemoryRateLimitStore;
 
     beforeEach(() => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate();
         store = new MemoryRateLimitStore();
     });
 
     afterEach(() => {
-        store.clear();
+        store.destroy();
+        jasmine.clock().uninstall();
     });
 
     describe("increment()", () => {
@@ -39,10 +43,13 @@ describe("MemoryRateLimitStore", () => {
         it("should reset count after window expires", async () => {
             const info1 = await store.increment("client1", 100);
 
-            await new Promise(resolve => setTimeout(resolve, 150));
+            jasmine.clock().tick(99);
+            expect(await store.get("client1")).not.toBeNull();
+            jasmine.clock().tick(1);
 
             const info2 = await store.increment("client1", 100);
             expect(info2.count).toBe(1);
+            expect(info2.windowStart).toBe(info1.resetTime);
         });
 
         it("should set correct reset time", async () => {
@@ -73,7 +80,7 @@ describe("MemoryRateLimitStore", () => {
         it("should return null for expired entry", async () => {
             await store.increment("client1", 100);
 
-            await new Promise(resolve => setTimeout(resolve, 150));
+            jasmine.clock().tick(100);
 
             const info = await store.get("client1");
             expect(info).toBeNull();
@@ -83,7 +90,7 @@ describe("MemoryRateLimitStore", () => {
             await store.increment("client1", 100);
             expect(store.size()).toBe(1);
 
-            await new Promise(resolve => setTimeout(resolve, 150));
+            jasmine.clock().tick(100);
 
             await store.get("client1");
             expect(store.size()).toBe(0);
@@ -122,7 +129,7 @@ describe("MemoryRateLimitStore", () => {
 
             expect(store.size()).toBe(3);
 
-            await new Promise(resolve => setTimeout(resolve, 150));
+            jasmine.clock().tick(100);
 
             await store.cleanup();
 
